@@ -1,0 +1,29 @@
+name : CI
+on :
+  push : 
+  branches : [main]
+  pull_request:
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{github.ref}}  
+  cancel-in-progress: true
+env:
+  NODE_END: test 
+jobs:
+tests:
+  name: tests
+  runs-on: ubuntu_latest
+  timeout-minutes: 10
+  needs: [lint]
+  if :github.event_name== 'push'
+  outputs:
+   tags:${{ steps.meta.outputs.tag}}
+  steps:
+  - uses: actions/checkout@v7
+  -id : meta 
+  run: echo "tag=v1" >> "$GITHUB_OUTPOUT"
+
+
+  
