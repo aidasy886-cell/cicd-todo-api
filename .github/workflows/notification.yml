@@ -6,15 +6,10 @@ on:
   workflow_dispatch:
 
 jobs:
-  ci:
-    name: ci (Node ${{ matrix.node-version }})
+  tests:
+    name: tests
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-
-    strategy:
-      fail-fast: false
-      matrix:
-        node-version: [22, 24]
+    timeout-minutes: 15
 
     services:
       postgres:
@@ -38,10 +33,10 @@ jobs:
       - name: Checkout du code
         uses: actions/checkout@v4
 
-      - name: Installer Node.js ${{ matrix.node-version }}
+      - name: Installer Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: ${{ matrix.node-version }}
+          node-version-file: .nvmrc
           cache: npm
 
       - name: Installer les dépendances
@@ -59,35 +54,57 @@ jobs:
       - name: Tests d'intégration
         run: npm run test:integration
 
+  build:
+    name: build
+    needs: tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout du code
+        uses: actions/checkout@v4
+
+      - name: Installer Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Installer les dépendances
+        run: npm ci
+
       - name: Build
-        if: matrix.node-version == 24
         run: npm run build
 
       - name: Publier le build en artifact
-        if: matrix.node-version == 24
         uses: actions/upload-artifact@v4
         with:
           name: dist-${{ github.sha }}
           path: dist/
           retention-days: 14
 
-  notify:
-    name: Notification Discord
-    needs: ci
-    if: always()
+  discord-succes:
+    name: Discord succès
+    needs: build
+    if: needs.build.result == 'success'
     runs-on: ubuntu-latest
 
     steps:
-      - name: Message de succès
-        if: needs.ci.result == 'success'
+      - name: Notifier le succès
         uses: Ilshidur/action-discord@master
         env:
           DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
         with:
-          args: '✅ Le build de {{ GITHUB_REPOSITORY }} a réussi (branche ${{ github.ref_name }}, commit ${{ github.sha }})'
+          args: ' Le build de {{ GITHUB_REPOSITORY }} a réussi (branche ${{ github.ref_name }}, commit ${{ github.sha }})'
 
-      - name: Message d'échec
-        if: needs.ci.result != 'success'
+  discord-echec:
+    name: Discord échec
+    needs: build
+    if: always() && needs.build.result != 'success'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Notifier l'échec
         uses: Ilshidur/action-discord@master
         env:
           DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
