@@ -1,0 +1,17 @@
+name: Notification Discord
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Envoyer un message sur Discord
+        uses: Ilshidur/action-discord@master
+        env:
+          DISCORD_WEBHOOK: ${{ secrets.AIDA}}
+        with:
+          args: 'coucou {{ GITHUB_REPOSITORY }}'
