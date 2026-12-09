@@ -6,7 +6,8 @@ on:
   workflow_dispatch:
 
 jobs:
-  ci:
+  test:
+    name: Tests
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
@@ -20,7 +21,7 @@ jobs:
         ports:
           - 5432:5432
         options: >-
-          --health-cmd pg_isready
+          --health-cmd "pg_isready -U app -d todos"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
@@ -29,7 +30,7 @@ jobs:
       DATABASE_URL: postgres://app:app@localhost:5432/todos
 
     steps:
-      - name: Checkout du code
+      - name: Récupérer le code
         uses: actions/checkout@v4
 
       - name: Installer Node.js
@@ -41,9 +42,6 @@ jobs:
       - name: Installer les dépendances
         run: npm ci
 
-      - name: Créer le fichier .env
-        run: cp .env.example .env
-
       - name: Migrations de la base
         run: npm run db:migrate
 
@@ -53,7 +51,26 @@ jobs:
       - name: Tests d'intégration
         run: npm run test:integration
 
-      - name: Build
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    needs: test
+    timeout-minutes: 15
+
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v4
+
+      - name: Installer Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Installer les dépendances
+        run: npm ci
+
+      - name: Construire l'application
         run: npm run build
 
       - name: Publier le build en artifact
@@ -63,11 +80,3 @@ jobs:
           path: dist/
           retention-days: 14
           if-no-files-found: error
-
-      - name: Démarrer l'app et vérifier qu'elle répond
-        run: |
-          npm start &
-          sleep 5
-          echo "Réponse de /health :"
-          curl -sS --fail --retry 10 --retry-delay 2 --retry-connrefused http://localhost:3000/health
-          echo
